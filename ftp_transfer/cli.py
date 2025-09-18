@@ -10,6 +10,7 @@ from ftp_transfer.config_utils import DEFAULT_CONFIG_PATH
 from ftp_transfer.core import FTPTransfer
 from ftp_transfer.logger import setup_logger
 from ftp_transfer.utils import find_from_examples, find_from_package
+from ftp_transfer import handlers
 
 # 设置日志
 logger = logging.getLogger(__name__)
@@ -52,6 +53,9 @@ def parse_args() -> argparse.Namespace:
     create_parser = subparsers.add_parser('create-config', help='创建新的配置文件')
     create_parser.add_argument('config_path', type=str, nargs='?', default=DEFAULT_CONFIG_PATH,
                               help=f'配置文件路径，默认为{DEFAULT_CONFIG_PATH}')
+    
+    # 测试配置命令
+    test_parser = subparsers.add_parser('test-config', help='测试配置')
     
     # 配置文件示例命令
     # config_example_parser = subparsers.add_parser('config-example', help='显示配置文件示例')
@@ -206,6 +210,10 @@ def handle_config_example():
         print("=" * 60)
         print("请确保包已正确安装，或尝试通过 pip 重新安装。")
 
+def handle_test_config():
+    """处理测试配置"""
+    handlers.test_config()
+
 def main() -> None:
     """主函数入口"""
     args = parse_args()
@@ -227,6 +235,8 @@ def main() -> None:
         handle_create_config(args)
     elif args.command == 'config-example':
         handle_config_example()
+    elif args.command == 'test-config':
+        handle_test_config()
     else:
         # 默认处理传输文件命令
         handle_transfer(args)
