@@ -10,8 +10,8 @@ from ftp_transfer.logger import logger
 
 from ftp_transfer.utils import parse_time_value_str
 
-from .config import load_config, create_config
-from .config_utils import DEFAULT_CONFIG_PATH, _ensure_directory_exists, generate_trace_id, generate_archive_dir
+from .config import load_config
+from .config_utils import generate_trace_id, generate_archive_dir
 from .notification import send_email_notification
 from .logger import set_trace_id, setup_logger
 from .ftp_operations import (
@@ -35,7 +35,7 @@ from .ftp_operations import (
 from . import __version__, __author__, __email__
 
 class FTPTransfer:
-    def __init__(self, config_path: str = DEFAULT_CONFIG_PATH):
+    def __init__(self, config_path: str):
         """
         初始化FTP传输工具，从YAML配置文件加载配置
         
@@ -49,9 +49,8 @@ class FTPTransfer:
         # 检测配置文件是否存在，如果不存在则创建
         if not os.path.exists(config_path):
             # 先使用基本日志输出，因为日志系统尚未完全配置
-            print(f"配置文件不存在: {config_path}，开始创建...")
-            create_config(config_path)
-            print("配置文件创建成功，程序将使用新创建的配置继续运行。")
+            logger.warning(f"配置文件不存在: {config_path}")
+            raise FileNotFoundError(f"配置文件不存在: {config_path}")
         
         # 加载配置
         self.config = load_config(config_path)
@@ -119,6 +118,8 @@ class FTPTransfer:
         
         # 自动生成存档目录，无需配置
         self.archive_dir = generate_archive_dir()
+        if not os.path.exists(self.archive_dir):
+            os.makedirs(self.archive_dir)
         
         # 状态跟踪
         self.found_files = []
@@ -127,8 +128,6 @@ class FTPTransfer:
         self.failed_files = {}  # {文件名: 失败原因}
         self.errors = []
         
-        # 确保存档目录存在
-        _ensure_directory_exists(self.archive_dir)
         
         logger.info("FTP传输工具初始化完成")
 
@@ -434,7 +433,7 @@ class FTPTransfer:
                         self.source_pass,
                         self.source_port,
                         self.source_key_file,
-                        self.source_passphrase
+                        self.source_passphrase,
                     )
                 else:
                     # 使用FTP连接
@@ -470,6 +469,7 @@ class FTPTransfer:
                     logger.info(f"应用文件过滤规则后，文件数量从 {len(file_list)} 减少到 {len(filtered_list)}")
                     file_list = filtered_list
             
+            self.found_files = file_list
             total_files = len(file_list)
             
             if total_files == 0:

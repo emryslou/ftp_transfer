@@ -1,5 +1,6 @@
 import os
 import ftplib
+from tkinter import N
 import traceback
 import os
 from typing import List, Dict, Optional, Union
@@ -232,10 +233,11 @@ def move_remote_file(ftp: ftplib.FTP, source_filename: str, dest_filename: str) 
 def connect_sftp(
     host: str, 
     user: str, 
-    password: str, 
+    password: Optional[str] = None, 
     port: int = 22, 
     key_file: Optional[str] = None,
     passphrase: Optional[str] = None,
+    ignore_known_hosts: bool = False,
 ) -> paramiko.SFTPClient:
     """
     连接到SFTP服务器
@@ -246,6 +248,7 @@ def connect_sftp(
     :param port: 端口号，默认为22
     :param key_file: SSH私钥文件路径（如果使用密钥认证）
     :param passphrase: 私钥密码（如果私钥有密码）
+    :param ignore_known_hosts: 是否忽略known_hosts检查，默认为False
     :return: SFTP客户端对象
     :raises: 连接失败时抛出异常
     """
@@ -253,29 +256,101 @@ def connect_sftp(
         logger.info(f"连接到SFTP服务器: {host}:{port}")
         # 创建SSH客户端
         ssh_client = paramiko.SSHClient()
-        # 自动添加未知主机密钥
-        ssh_client.set_missing_host_key_policy(paramiko.AutoAddPolicy())
+        if ignore_known_hosts:
+            # 不加载系统host keys，也不保存新的host keys
+            logger.info("忽略known_hosts检查")
+            ssh_client.load_system_host_keys(filename=None)  # 不加载任何host keys
+            # 创建一个接受所有主机密钥的策略
+            class AcceptAllPolicy(paramiko.MissingHostKeyPolicy):
+                def missing_host_key(self, client, hostname, key):
+                    logger.warning(f"接受未知主机密钥: {hostname}")
+                    pass  # 接受所有主机密钥，不做任何验证
+            ssh_client.set_missing_host_key_policy(AcceptAllPolicy())
+        else:
+            # 尝试加载系统host keys
+            try:
+                ssh_client.load_system_host_keys()
+                logger.info("已加载系统host keys")
+            except Exception as e:
+                logger.warning(f"无法加载系统host keys: {str(e)}")
+            
+            # 自动添加未知主机密钥（默认策略）
+            ssh_client.set_missing_host_key_policy(paramiko.AutoAddPolicy())
+            logger.info("设置自动添加未知主机密钥策略")
         
         # 连接服务器
+        auth_methods = []
+        
+        # 如果提供了密钥文件，首先尝试密钥认证
         if key_file:
-            # 使用密钥认证
-            logger.info(f"使用密钥文件 {key_file} 连接到SFTP服务器")
-            key = paramiko.RSAKey.from_private_key_file(key_file, password=passphrase) if passphrase \
-                else paramiko.RSAKey.from_private_key_file(key_file)
-            ssh_client.connect(hostname=host, port=port, username=user, pkey=key)
-        else:
-            # 使用密码认证
-            logger.info(f"使用密码连接到SFTP服务器")
-            ssh_client.connect(hostname=host, port=port, username=user, password=password)
+            try:
+                # 使用密钥认证
+                logger.info(f"使用密钥文件 {key_file} 连接到SFTP服务器")
+                key = paramiko.RSAKey.from_private_key_file(key_file, password=passphrase) if passphrase \
+                    else paramiko.RSAKey.from_private_key_file(key_file)
+                ssh_client.connect(hostname=host, port=port, username=user, pkey=key, 
+                                 look_for_keys=False, allow_agent=False, timeout=10)
+                auth_methods.append("key")
+            except Exception as key_error:
+                logger.warning(f"密钥认证失败: {str(key_error)}")
+                if not password:  # 如果没有提供密码，直接抛出异常
+                    raise Exception(f"密钥认证失败: {str(key_error)}")
+        
+        # 如果密钥认证失败或没有提供密钥，尝试密码认证
+        if password and not auth_methods:
+            try:
+                # 使用密码认证
+                logger.info(f"使用密码连接到SFTP服务器")
+                ssh_client.connect(hostname=host, port=port, username=user, password=password, 
+                                 look_for_keys=False, allow_agent=False, timeout=10)
+                auth_methods.append("password")
+            except Exception as pwd_error:
+                logger.warning(f"密码认证失败: {str(pwd_error)}")
+        
+        # 检查是否有成功的认证方法
+        if not auth_methods:
+            # 收集所有认证错误信息
+            auth_errors = []
+            if key_file:
+                auth_errors.append(f"密钥认证失败")
+            if password:
+                auth_errors.append(f"密码认证失败")
+            
+            # 抛出异常，包含更具体的信息
+            error_msg = "所有认证方法都失败了：" + ", ".join(auth_errors)
+            if key_file and not password:
+                error_msg += "\n提示: 请确认私钥文件是否正确，以及是否需要提供密钥密码(passphrase)"
+            elif password and not key_file:
+                error_msg += "\n提示: 服务器可能只支持公钥认证，需要提供有效的私钥文件(key_file)"
+            else:
+                error_msg += "\n提示: 请检查服务器配置，可能只支持特定类型的认证，如'publickey'"
+            
+            raise Exception(error_msg)
         
         # 创建SFTP客户端
         sftp_client = ssh_client.open_sftp()
-        logger.info(f"成功连接到SFTP服务器: {host}")
+        logger.info(f"成功连接到SFTP服务器: {host}，使用的认证方式: {', '.join(auth_methods)}")
         return sftp_client
     except Exception as e:
         error_msg = f"连接SFTP服务器失败 {host}:{port}: {str(e)}"
         logger.error(error_msg)
         logger.error(traceback.format_exc())
+        
+        # 根据不同的错误类型提供更详细的提示
+        error_str = str(e).lower()
+        if 'not found in known_hosts' in error_str:
+            raise Exception(f"{error_msg}\n提示: 可以尝试设置ignore_known_hosts=True参数来忽略known_hosts检查")
+        elif 'bad authentication type' in error_str or 'allowed types' in error_str:
+            # 服务器只允许特定类型的认证，通常是'publickey'
+            raise Exception(f"{error_msg}\n提示: 服务器只允许特定类型的认证。请检查服务器配置，可能需要提供有效的私钥文件(key_file)进行认证。\n\n解决方案:\n1. 确认SFTP服务器是否只支持公钥认证\n2. 如果是，请获取有效的私钥文件，并使用key_file参数指定私钥路径\n3. 如果私钥有密码保护，请提供passphrase参数")
+        elif 'permission denied' in error_str or 'access denied' in error_str:
+            raise Exception(f"{error_msg}\n提示: 认证被拒绝。请检查用户名、密码或密钥文件是否正确。")
+        elif 'connection refused' in error_str:
+            raise Exception(f"{error_msg}\n提示: 连接被拒绝。请检查服务器地址、端口是否正确，以及服务器是否允许连接。")
+        elif 'timed out' in error_str:
+            raise Exception(f"{error_msg}\n提示: 连接超时。请检查网络连接和服务器是否可达。")
+        
+        # 其他错误直接抛出
         raise
 
 def get_sftp_file_list(sftp: paramiko.SFTPClient, directory: str) -> List[str]:
@@ -300,7 +375,7 @@ def get_sftp_file_list(sftp: paramiko.SFTPClient, directory: str) -> List[str]:
         logger.info(f"在SFTP目录 {directory} 中找到 {len(file_list)} 个文件")
         return file_list
     except Exception as e:
-        error_msg = f"获取SFTP文件列表失败: {str(e)}"
+        error_msg = f"获取SFTP文件 {directory} 列表失败: {str(e)}"
         logger.error(error_msg)
         logger.error(traceback.format_exc())
         raise

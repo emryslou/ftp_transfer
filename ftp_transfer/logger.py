@@ -65,7 +65,7 @@ def setup_logger(
     if console_output:
         logger.add(
             sink=print,
-            level=level,
+            level='DEBUG',
             format=_custom_formatter
         )
     

@@ -4,8 +4,6 @@ import sys
 import json
 from typing import Dict, Any
 from ftp_transfer import __version__, __author__, __email__
-from ftp_transfer.config import update_config, interactive_update_config, create_config
-from ftp_transfer.config_utils import DEFAULT_CONFIG_PATH
 from ftp_transfer.core import FTPTransfer
 from ftp_transfer.logger import setup_logger, logger
 from ftp_transfer.utils import find_from_package
@@ -16,8 +14,8 @@ def parse_args() -> argparse.Namespace:
     parser = argparse.ArgumentParser(description="FTP文件传输工具")
     
     # 全局参数
-    parser.add_argument('-c', '--config', type=str, default=DEFAULT_CONFIG_PATH,
-                      help=f'配置文件路径，默认为{DEFAULT_CONFIG_PATH}')
+    parser.add_argument('-c', '--config', type=str, required=False,
+                      help=f'配置文件路径')
     parser.add_argument('--version', '-v', action='store_true',
                       help='显示版本信息')
     
@@ -26,28 +24,27 @@ def parse_args() -> argparse.Namespace:
     
     # 传输文件命令（默认）
     transfer_parser = subparsers.add_parser('transfer', help='传输文件')
-    transfer_parser.add_argument('-c', '--config', type=str, default=DEFAULT_CONFIG_PATH,
-                                help=f'配置文件路径，默认为{DEFAULT_CONFIG_PATH}')
+    transfer_parser.add_argument('-c', '--config', type=str, required=True, help=f'配置文件路径')
     
     # 版本信息命令
     # version_parser = subparsers.add_parser('version', help='显示版本信息及更新内容')
     
     # 更新配置命令
-    update_parser = subparsers.add_parser('update-config', help='更新配置文件')
-    update_parser.add_argument('config_path', type=str, nargs='?', default=DEFAULT_CONFIG_PATH,
-                              help=f'配置文件路径，默认为{DEFAULT_CONFIG_PATH}')
-    update_parser.add_argument('config_items', nargs='*',
-                              help='配置项和值，格式为 key=value，支持嵌套键使用点表示法，如：source.port=2121 email.enable=false')
+    # update_parser = subparsers.add_parser('update-config', help='更新配置文件')
+    # update_parser.add_argument('config_path', type=str, nargs='?', default=DEFAULT_CONFIG_PATH,
+    #                           help=f'配置文件路径，默认为{DEFAULT_CONFIG_PATH}')
+    # update_parser.add_argument('config_items', nargs='*',
+    #                           help='配置项和值，格式为 key=value，支持嵌套键使用点表示法，如：source.port=2121 email.enable=false')
     
     # 交互式更新配置命令
-    interactive_update_parser = subparsers.add_parser('interactive-update-config', help='使用交互式向导修改现有配置文件')
-    interactive_update_parser.add_argument('config_path', type=str, nargs='?', default=DEFAULT_CONFIG_PATH,
-                                         help=f'配置文件路径，默认为{DEFAULT_CONFIG_PATH}')
+    # interactive_update_parser = subparsers.add_parser('interactive-update-config', help='使用交互式向导修改现有配置文件')
+    # interactive_update_parser.add_argument('config_path', type=str, nargs='?', default=DEFAULT_CONFIG_PATH,
+    #                                      help=f'配置文件路径，默认为{DEFAULT_CONFIG_PATH}')
     
     # 创建配置命令
-    create_parser = subparsers.add_parser('create-config', help='创建新的配置文件')
-    create_parser.add_argument('config_path', type=str, nargs='?', default=DEFAULT_CONFIG_PATH,
-                              help=f'配置文件路径，默认为{DEFAULT_CONFIG_PATH}')
+    # create_parser = subparsers.add_parser('create-config', help='创建新的配置文件')
+    # create_parser.add_argument('config_path', type=str, nargs='?', default=DEFAULT_CONFIG_PATH,
+    #                           help=f'配置文件路径，默认为{DEFAULT_CONFIG_PATH}')
     
     # 配置文件示例命令
     # config_example_parser = subparsers.add_parser('config-example', help='显示配置文件示例')
@@ -88,81 +85,14 @@ def handle_version_command() -> None:
     sys.exit(0)
 
 
-def handle_update_config(args: argparse.Namespace) -> None:
-    """处理更新配置命令"""
-    try:
-        # 创建要更新的配置字典
-        updates = {}
-        
-        for item in args.config_items:
-            if '=' not in item:
-                print(f"错误: 配置项格式不正确: {item}，应为 key=value 格式")
-                sys.exit(1)
-            
-            key, value = item.split('=', 1)
-            keys = key.split('.')
-            
-            # 创建嵌套字典
-            current = updates
-            for k in keys[:-1]:
-                if k not in current or not isinstance(current[k], dict):
-                    current[k] = {}
-                current = current[k]
-            
-            # 尝试解析值的类型
-            try:
-                # 尝试解析为JSON
-                parsed_value = json.loads(value.lower())
-            except json.JSONDecodeError:
-                # 如果不是有效的JSON，保持为字符串
-                parsed_value = value
-            
-            current[keys[-1]] = parsed_value
-        
-        if not updates:
-            print("错误: 未指定要更新的配置项")
-            print("使用示例: python -m ftp_transfer update-config source.port=2121 email.enable=false")
-            print("如果需要交互式修改配置，请使用: python -m ftp_transfer interactive-update-config")
-            sys.exit(1)
-        
-        # 更新配置
-        update_config(args.config_path, updates)
-        print(f"配置文件已成功更新: {args.config_path}")
-        print(f"更新的配置项:")
-        for key_path, value in _flatten_dict(updates).items():
-            print(f"  {key_path} = {value}")
-    except Exception as e:
-        logger.error(f"更新配置失败: {str(e)}")
-        print(f"错误: 更新配置失败: {str(e)}")
-        sys.exit(1)
-
-
-def handle_interactive_update_config(args: argparse.Namespace) -> None:
-    """处理交互式更新配置命令"""
-    try:
-        interactive_update_config(args.config_path)
-    except Exception as e:
-        logger.error(f"交互式更新配置失败: {str(e)}")
-        print(f"错误: 交互式更新配置失败: {str(e)}")
-        sys.exit(1)
-
-
-def handle_create_config(args: argparse.Namespace) -> None:
-    """处理创建配置命令"""
-    try:
-        create_config(args.config_path)
-        print(f"配置文件已成功创建: {args.config_path}")
-    except Exception as e:
-        logger.error(f"创建配置失败: {str(e)}")
-        print(f"错误: 创建配置失败: {str(e)}")
-        sys.exit(1)
-
-
 def handle_transfer(args: argparse.Namespace) -> None:
     """处理文件传输命令"""
     try:
         # 如果命令是transfer，使用args.config，否则使用args.config_path
-        config_path = args.config if hasattr(args, 'config') and args.config else DEFAULT_CONFIG_PATH
+        config_path = args.config if hasattr(args, 'config') and args.config else None
+        if not config_path or not os.path.exists(config_path):
+            logger.error("未指定配置文件路径或者配置文件不存在")
+            raise ValueError("未指定配置文件路径或者配置文件不存在")
         ftp_transfer = FTPTransfer(config_path)
         total, success, skipped, failed = ftp_transfer.transfer_files()
         

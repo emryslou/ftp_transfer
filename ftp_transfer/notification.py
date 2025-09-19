@@ -24,7 +24,8 @@ def send_email_notification(
     if not email_config.get('enable', False):
         logger.info("邮件通知已禁用，不发送通知")
         return
-    
+
+    logger.debug(email_config)
     try:
         if is_html:
             # 创建多部分邮件消息
@@ -56,8 +57,8 @@ def send_email_notification(
 
         # server.ehlo()
         server.login(
-            email_config.get('smtp_username'),
-            email_config.get('smtp_password'),
+            email_config.get('username'),
+            email_config.get('password'),
         )
     
         server.send_message(msg)
