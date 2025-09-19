@@ -300,7 +300,7 @@ def update_log_config(log_config: dict) -> dict:
     
     # 确保所有必要的配置项存在
     default_log_config = {
-        'enabled': True,
+        'enable': True,
         'level': 'INFO',
         'file': 'ftp_transfer.log'
     }
@@ -310,9 +310,9 @@ def update_log_config(log_config: dict) -> dict:
         if key not in updated_config:
             updated_config[key] = default_value
     
-    print(f"当前启用日志: {'是' if updated_config.get('enabled', True) else '否'}")
+    print(f"当前启用日志: {'是' if updated_config.get('enable', True) else '否'}")
     if input("是否修改? (y/n, 默认n): ").lower() == 'y':
-        updated_config['enabled'] = input("是否启用日志? (y/n): ").lower() != 'n'
+        updated_config['enable'] = input("是否启用日志? (y/n): ").lower() != 'n'
     
     print(f"当前日志级别: {updated_config.get('level', 'INFO')}")
     if input("是否修改? (y/n, 默认n): ").lower() == 'y':
@@ -335,7 +335,7 @@ def update_email_config(email_config: dict) -> dict:
     
     # 确保所有必要的配置项存在
     default_email_config = {
-        'enabled': False,
+        'enable': False,
         'smtp_server': '',
         'smtp_port': 587,
         'use_tls': True,
@@ -351,11 +351,11 @@ def update_email_config(email_config: dict) -> dict:
         if key not in updated_config:
             updated_config[key] = default_value
     
-    print(f"当前启用邮件通知: {'是' if updated_config.get('enabled', False) else '否'}")
+    print(f"当前启用邮件通知: {'是' if updated_config.get('enable', False) else '否'}")
     if input("是否修改? (y/n, 默认n): ").lower() == 'y':
-        updated_config['enabled'] = input("是否启用邮件通知? (y/n): ").lower() == 'y'
+        updated_config['enable'] = input("是否启用邮件通知? (y/n): ").lower() == 'y'
         
-        if updated_config['enabled']:
+        if updated_config['enable']:
             print(f"当前SMTP服务器: {updated_config.get('smtp_server', '')}")
             updated_config['smtp_server'] = input("新SMTP服务器地址: ") or updated_config.get('smtp_server', '')
             
@@ -444,11 +444,11 @@ def create_config(config_file_path: str) -> None:
         # 日志配置
         print("\n配置日志设置:")
         log_config = {
-            'enabled': input("是否启用日志? (y/n, 默认y): ").lower() != 'n',
+            'enable': input("是否启用日志? (y/n, 默认y): ").lower() != 'n',
             'level': None,
             'file': None,
         }
-        if log_config['enabled']:
+        if log_config['enable']:
             log_config['level'] = input("日志级别 (DEBUG, INFO, WARNING, ERROR, 默认: INFO): ") or 'INFO'
             log_config['file'] = input("日志文件路径 (默认: ftp_transfer.log): ") or 'ftp_transfer.log'
         config['log'] = log_config
@@ -456,10 +456,10 @@ def create_config(config_file_path: str) -> None:
         # 邮件通知配置
         print("\n配置邮件通知:")
         email_config = {
-            'enabled': input("是否启用邮件通知? (y/n, 默认n): ").lower() == 'y'
+            'enable': input("是否启用邮件通知? (y/n, 默认n): ").lower() == 'y'
         }
         
-        if email_config['enabled']:
+        if email_config['enable']:
             email_config['smtp_server'] = input("SMTP服务器地址: ")
             email_config['smtp_port'] = int(input("SMTP服务器端口 (默认: 587): ") or 587)
             email_config['use_tls'] = input("是否使用TLS? (y/n, 默认y): ").lower() != 'n'
@@ -508,7 +508,7 @@ def interactive_update_config(config_file_path: str) -> None:
         if 'log' not in config:
             print("配置文件中缺少日志配置，将创建默认配置")
             config['log'] = {
-                'enabled': True,
+                'enable': True,
                 'level': 'INFO',
                 'file': 'ftp_transfer.log'
             }
@@ -516,7 +516,7 @@ def interactive_update_config(config_file_path: str) -> None:
         if 'email' not in config:
             print("配置文件中缺少邮件通知配置，将创建默认配置")
             config['email'] = {
-                'enabled': False
+                'enable': False
             }
         
         # 更新源服务器配置

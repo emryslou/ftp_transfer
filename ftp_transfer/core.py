@@ -6,7 +6,7 @@ from datetime import datetime, timedelta
 import ftplib  # 新增：导入ftplib模块
 import re  # 新增：导入re库以支持正则表达式匹配
 from typing import List, Tuple, Dict, Optional, Any
-from loguru import logger
+from ftp_transfer.logger import logger
 
 from ftp_transfer.utils import parse_time_value_str
 
@@ -509,7 +509,7 @@ class FTPTransfer:
                         use_passive=self.dest_use_passive,
                     )
             except Exception as e:
-                error_msg = f"连接目标服务器失败: {str(e)}"
+                error_msg = f"连接目标({self.dest_host}:{self.dest_port})服务器失败: {str(e)}"
                 logger.error(error_msg)
                 self.errors.append(error_msg)
                 if self.source_use_sftp:
@@ -600,12 +600,14 @@ class FTPTransfer:
                 
                 # 移动源文件到备份目录（如果配置了备份目录且启用了备份功能）
                 if self.source_enable_backup and self.source_backup_dir:
-                    logger.info(f"将文件 {filename} 移动到源服务器备份目录 {self.source_backup_dir}")
+                    file_name_split = upload_filename.split('.')
+                    backup_filename = f"{file_name_split[0]}_{datetime.now().strftime('%Y%m%d%H%M%S')}.{file_name_split[1]}"
+                    logger.info(f"将文件 {filename} 移动到源服务器备份目录 {self.source_backup_dir}, 备份文件名 {backup_filename}")
                     move_success = False
                     if self.source_use_sftp:
-                        move_success = sftp_move_remote_file(source_conn, filename, upload_filename, self.source_dir, self.source_backup_dir)
+                        move_success = sftp_move_remote_file(source_conn, filename, backup_filename, self.source_dir, self.source_backup_dir)
                     else:
-                        move_success = move_remote_file(source_conn, filename, self.source_backup_dir + '/' + upload_filename)
+                        move_success = move_remote_file(source_conn, filename, self.source_backup_dir + '/' + backup_filename)
                     
                     if move_success:
                         # 如果文件被重命名，记录实际上传的文件名

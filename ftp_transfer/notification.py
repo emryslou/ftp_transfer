@@ -3,7 +3,7 @@ import traceback
 from email.mime.text import MIMEText
 from email.utils import formatdate
 from email.mime.multipart import MIMEMultipart
-from loguru import logger
+from ftp_transfer.logger import logger
 from typing import List, Dict, Optional
 
 def send_email_notification(
@@ -67,5 +67,5 @@ def send_email_notification(
         logger.info("邮件通知发送成功")
     except Exception as e:
         logger.error(f"发送邮件通知失败: {str(e)}")
-        logger.debug(traceback.format_exc())
+        logger.error(traceback.format_exc())
         raise

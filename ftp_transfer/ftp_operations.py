@@ -3,12 +3,11 @@ import ftplib
 import traceback
 import os
 from typing import List, Dict, Optional, Union
-import logging
+from ftp_transfer.logger import logger
 import paramiko  # 新增：导入paramiko库以支持SFTP
 import datetime  # 新增：导入datetime库以支持时间处理
 from zoneinfo import ZoneInfo
 
-logger = logging.getLogger(__name__)
 zone_info = ZoneInfo("Asia/Shanghai")
 
 def connect_ftp(
@@ -72,7 +71,7 @@ def connect_ftp(
         conn_type = "FTPS" if use_ftps else "FTP"
         error_msg = f"连接{conn_type}服务器失败 {host}:{port}: {str(e)}"
         logger.error(error_msg)
-        logger.debug(traceback.format_exc())
+        logger.error(traceback.format_exc())
         raise
 
 def get_file_list(ftp: ftplib.FTP, directory: str) -> List[str]:
@@ -103,7 +102,7 @@ def get_file_list(ftp: ftplib.FTP, directory: str) -> List[str]:
     except Exception as e:
         error_msg = f"获取文件列表失败: {str(e)}"
         logger.error(error_msg)
-        logger.debug(traceback.format_exc())
+        logger.error(traceback.format_exc())
         raise
 
 def is_directory(ftp: ftplib.FTP, filename: str) -> bool:
@@ -118,8 +117,10 @@ def is_directory(ftp: ftplib.FTP, filename: str) -> bool:
         current_dir = ftp.pwd()
         ftp.cwd(filename)
         ftp.cwd(current_dir)
+        logger.info(f"检查目录: {filename} 是目录")
         return True
     except ftplib.error_perm:
+        logger.info(f"检查目录: {filename} 不是目录")
         return False
 
 def file_exists(ftp: ftplib.FTP, directory: str, filename: str) -> bool:
@@ -137,16 +138,25 @@ def file_exists(ftp: ftplib.FTP, directory: str, filename: str) -> bool:
         
         # 尝试获取文件大小，文件不存在会抛出异常
         try:
+            # 直接切换到二进制模式(IMAGE模式)，不尝试获取当前模式，避免TYPE命令不支持的问题
+            ftp.voidcmd('TYPE I')
+            
+            # 尝试获取文件大小
             ftp.size(filename)
+            logger.info(f"检查文件: {filename} 存在")
             exists = True
-        except ftplib.error_perm:
+        except ftplib.error_perm as e:
             exists = False
+            logger.info(f"检查文件: {filename} 不存在, 目录: {directory}, error: {e}")
+        except Exception as inner_e:
+            exists = False
+            logger.error(f"获取文件大小时出错: {str(inner_e)}")
         
         ftp.cwd(original_dir)
         return exists
     except Exception as e:
         logger.error(f"检查文件存在性时出错: {str(e)}")
-        logger.debug(traceback.format_exc())
+        logger.error(traceback.format_exc())
         return False
 
 def download_file(ftp: ftplib.FTP, filename: str, local_path: str) -> bool:
@@ -167,7 +177,7 @@ def download_file(ftp: ftplib.FTP, filename: str, local_path: str) -> bool:
     except Exception as e:
         error_msg = f"下载文件失败 {filename}: {str(e)}"
         logger.error(error_msg)
-        logger.debug(traceback.format_exc())
+        logger.error(traceback.format_exc())
         
         # 清理失败的下载文件
         if os.path.exists(local_path):
@@ -196,7 +206,7 @@ def upload_file(ftp: ftplib.FTP, local_path: str, remote_filename: str) -> bool:
     except Exception as e:
         error_msg = f"上传文件失败 {remote_filename}: {str(e)}"
         logger.error(error_msg)
-        logger.debug(traceback.format_exc())
+        logger.error(traceback.format_exc())
         return False
 
 def move_remote_file(ftp: ftplib.FTP, source_filename: str, dest_filename: str) -> bool:
@@ -216,7 +226,7 @@ def move_remote_file(ftp: ftplib.FTP, source_filename: str, dest_filename: str) 
     except Exception as e:
         error_msg = f"移动文件失败 {source_filename} -> {dest_filename}: {str(e)}"
         logger.error(error_msg)
-        logger.debug(traceback.format_exc())
+        logger.error(traceback.format_exc())
         return False
 
 def connect_sftp(
@@ -265,7 +275,7 @@ def connect_sftp(
     except Exception as e:
         error_msg = f"连接SFTP服务器失败 {host}:{port}: {str(e)}"
         logger.error(error_msg)
-        logger.debug(traceback.format_exc())
+        logger.error(traceback.format_exc())
         raise
 
 def get_sftp_file_list(sftp: paramiko.SFTPClient, directory: str) -> List[str]:
@@ -292,7 +302,7 @@ def get_sftp_file_list(sftp: paramiko.SFTPClient, directory: str) -> List[str]:
     except Exception as e:
         error_msg = f"获取SFTP文件列表失败: {str(e)}"
         logger.error(error_msg)
-        logger.debug(traceback.format_exc())
+        logger.error(traceback.format_exc())
         raise
 
 def sftp_file_exists(sftp: paramiko.SFTPClient, directory: str, filename: str) -> bool:
@@ -315,7 +325,7 @@ def sftp_file_exists(sftp: paramiko.SFTPClient, directory: str, filename: str) -
         return False
     except Exception as e:
         logger.error(f"检查SFTP文件存在性时出错: {str(e)}")
-        logger.debug(traceback.format_exc())
+        logger.error(traceback.format_exc())
         return False
 
 def sftp_download_file(sftp: paramiko.SFTPClient, filename: str, local_path: str, directory: str = ".") -> bool:
@@ -337,7 +347,7 @@ def sftp_download_file(sftp: paramiko.SFTPClient, filename: str, local_path: str
     except Exception as e:
         error_msg = f"下载SFTP文件失败 {remote_path}: {str(e)}"
         logger.error(error_msg)
-        logger.debug(traceback.format_exc())
+        logger.error(traceback.format_exc())
         
         # 清理失败的下载文件
         if os.path.exists(local_path):
@@ -367,7 +377,7 @@ def sftp_upload_file(sftp: paramiko.SFTPClient, local_path: str, remote_filename
     except Exception as e:
         error_msg = f"上传SFTP文件失败 {remote_path}: {str(e)}"
         logger.error(error_msg)
-        logger.debug(traceback.format_exc())
+        logger.error(traceback.format_exc())
         return False
 
 def sftp_move_remote_file(sftp: paramiko.SFTPClient, source_filename: str, dest_filename: str, source_dir: str = ".", dest_dir: str = ".") -> bool:
@@ -391,7 +401,7 @@ def sftp_move_remote_file(sftp: paramiko.SFTPClient, source_filename: str, dest_
     except Exception as e:
         error_msg = f"移动SFTP文件失败 {source_path} -> {dest_path}: {str(e)}"
         logger.error(error_msg)
-        logger.debug(traceback.format_exc())
+        logger.error(traceback.format_exc())
         return False
 
 def close_sftp(sftp: paramiko.SFTPClient) -> None:
@@ -406,7 +416,7 @@ def close_sftp(sftp: paramiko.SFTPClient) -> None:
         logger.info("SFTP连接已关闭")
     except Exception as e:
         logger.warning(f"关闭SFTP连接时出错: {str(e)}")
-        logger.debug(traceback.format_exc())
+        logger.error(traceback.format_exc())
 
 
 def get_file_modification_time(ftp: ftplib.FTP, directory: str, filename: str) -> Optional[datetime.datetime]:
@@ -444,7 +454,7 @@ def get_file_modification_time(ftp: ftplib.FTP, directory: str, filename: str) -
             logger.warning(f"无法获取文件 {filename} 的修改时间，服务器不支持MDTM命令")
     except Exception as e:
         logger.error(f"获取文件修改时间时出错: {str(e)}")
-        logger.debug(traceback.format_exc())
+        logger.error(traceback.format_exc())
     finally:
         # 确保在所有路径中都能回到原始目录
         if original_dir:
@@ -552,7 +562,7 @@ def get_file_creation_time(ftp: ftplib.FTP, directory: str, filename: str) -> Op
         return mod_time
     except Exception as e:
         logger.error(f"获取文件创建时间时出错: {str(e)}")
-        logger.debug(traceback.format_exc())
+        logger.error(traceback.format_exc())
         return None
 
 
@@ -579,5 +589,5 @@ def get_sftp_file_info(sftp: paramiko.SFTPClient, directory: str, filename: str)
         return file_info
     except Exception as e:
         logger.error(f"获取SFTP文件信息时出错: {str(e)}")
-        logger.debug(traceback.format_exc())
+        logger.error(traceback.format_exc())
         return None

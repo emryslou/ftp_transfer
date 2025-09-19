@@ -15,6 +15,7 @@ ftp_transfer
 │   ├── logger.py
 │   ├── notification.py
 │   └── utils.py
+├── ftp_transfer.log
 ├── ftp_transfer_files.txt
 ├── package_structure.txt
 ├── readme.md
@@ -27,5 +28,6 @@ ftp_transfer
     ├── test_ftp_operations.py
     ├── test_ftp_transfer.py
     └── test_transport_plugin.py
+ftp_transfer.log  [error opening dir]
 
-5 directories, 24 files
+5 directories, 26 files

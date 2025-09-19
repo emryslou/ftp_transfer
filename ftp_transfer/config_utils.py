@@ -5,7 +5,7 @@ from typing import Dict, Any, Tuple, List, Optional
 import logging
 from datetime import datetime
 
-logger = logging.getLogger(__name__)
+from ftp_transfer.logger import logger
 
 DEFAULT_CONFIG_PATH = os.path.join(os.path.expanduser('~'), '.config', 'ftp_transfer', 'config.yaml')
 

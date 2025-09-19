@@ -44,7 +44,7 @@ pip install -e .
 您可以使用以下命令创建新的配置文件：
 
 ```bash
-ftp_transfer create-config [配置文件路径]
+python -m ftp_transfer create-config [配置文件路径]
 ```
 
 如果不指定路径，将在默认位置创建配置文件。
@@ -54,7 +54,7 @@ ftp_transfer create-config [配置文件路径]
 如果需要查看完整的配置示例，可以使用：
 
 ```bash
-ftp_transfer config-example
+python -m ftp_transfer config-example
 ```
 
 ### 3. 更新配置
@@ -62,21 +62,21 @@ ftp_transfer config-example
 您可以使用命令行参数更新配置：
 
 ```bash
-ftp_transfer update-config [配置文件路径] source.port=2121 email.enable=false
+python -m ftp_transfer update-config [配置文件路径] source.port=2121 email.enable=false
 ```
 
 也可以使用交互式向导修改配置：
 
 ```bash
-ftp_transfer interactive-update-config [配置文件路径]
+python -m ftp_transfer interactive-update-config [配置文件路径]
 ```
 
 ### 4. 执行文件传输
 
 ```bash
-ftp_transfer --config [配置文件路径]
+python -m ftp_transfer --config [配置文件路径]
 # 或者直接使用默认配置
-ftp_transfer
+python -m ftp_transfer      
 ```
 
 ## 命令行接口
@@ -202,7 +202,7 @@ log:
 ### 邮件通知配置
 ```yaml
 email:
-  enabled: false                  # 是否启用邮件通知，默认false
+  enable: false                  # 是否启用邮件通知，默认false
   smtp_server: "smtp.example.com"  # SMTP服务器地址
   smtp_port: 587                 # SMTP服务器端口
   use_tls: true                  # 是否使用TLS，默认true
@@ -274,5 +274,5 @@ MIT License
 要查看当前版本和更新内容，可以使用以下命令：
 
 ```bash
-ftp_transfer -v
+python -m ftp_transfer -v
 ```
