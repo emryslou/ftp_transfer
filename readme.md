@@ -240,7 +240,7 @@ email:
 crontab -e
 
 # 添加定时任务（每天凌晨2点执行）
-0 2 * * * /path/to/python /path/to/ftp_transfer --config /path/to/config.yaml >> /path/to/cron.log 2>&1
+0 2 * * * /path/to/python /path/to/ftp_transfer --c /path/to/config.yaml >> /path/to/cron.log 2>&1
 ```
 
 在Windows系统上，您可以使用任务计划程序来设置定时任务。
