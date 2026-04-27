@@ -75,12 +75,14 @@ def connect_ftp(
         logger.error(traceback.format_exc())
         raise
 
-def get_file_list(ftp: ftplib.FTP, directory: str) -> List[str]:
+def get_file_list(ftp: ftplib.FTP, directory: str, root_path: str = None, recursive_deep: int = 10) -> List[str]:
     """
     获取FTP目录中的文件列表
     
     :param ftp: FTP连接对象
     :param directory: 目录路径
+    :param root_path: 根路径，默认为 None
+    :param recursive_deep: 递归深度，默认为 10
     :return: 文件列表
     """
     file_list = []
@@ -95,8 +97,25 @@ def get_file_list(ftp: ftplib.FTP, directory: str) -> List[str]:
         files_only = []
         for filename in file_list:
             logger.info(f"检查文件: {filename} at {directory}")
-            if file_exists(ftp, directory, filename) and not is_directory(ftp, filename):
-                files_only.append(filename)
+            # 检查是否为目录
+            is_dir = is_directory(ftp, os.path.join(directory, filename))
+            if not is_dir:
+                files_only.append(os.path.join(directory, filename))
+            else:
+                try:
+                    if recursive_deep <= 0:
+                        logger.info(f"递归深度 {recursive_deep} 已到最大，跳过目录 {os.path.join(directory, filename)}")
+                        continue
+                    if root_path is None:
+                        root_path = directory
+                    root_path = os.path.join(root_path, filename)
+                    logger.info(f"递归目录: {root_path}")
+                    files_only.extend([
+                        os.path.join(root_path, f) for f in get_file_list(ftp, os.path.join(directory, filename), root_path, recursive_deep - 1)
+                    ])
+                except Exception as e:
+                    logger.error(f"获取目录 {os.path.join(directory, filename)} 文件列表失败: {str(e)}")
+                    continue
         
         logger.info(f"在目录 {directory} 中找到 {len(files_only)} 个文件")
         return files_only
@@ -171,6 +190,7 @@ def download_file(ftp: ftplib.FTP, filename: str, local_path: str) -> bool:
     """
     try:
         logger.info(f"下载文件: {filename} -> {local_path}")
+        os.makedirs(os.path.dirname(local_path), exist_ok=True)
         with open(local_path, 'wb') as f:
             ftp.retrbinary(f'RETR {filename}', f.write)
         logger.info(f"文件下载成功: {filename}")
@@ -200,6 +220,22 @@ def upload_file(ftp: ftplib.FTP, local_path: str, remote_filename: str) -> bool:
     """
     try:
         logger.info(f"上传文件: {local_path} -> {remote_filename}")
+        os.makedirs(os.path.dirname(local_path), exist_ok=True)
+        try:
+            ftp.cwd(os.path.dirname(remote_filename))
+        except ftplib.all_errors as e:
+            logger.warning(f"切换到目录 {os.path.dirname(remote_filename)} 失败: {e}")
+            logger.warning(traceback.format_exc())
+            # 尝试创建目录
+            logger.info(f"尝试创建目录 {os.path.dirname(remote_filename)}")
+            try:
+                ftp.mkd(os.path.dirname(remote_filename))
+                logger.info(f"目录 {os.path.dirname(remote_filename)} 创建成功")
+            except ftplib.error_perm as e:
+                logger.warning(f"尝试创建目录 {os.path.dirname(remote_filename)} 失败: {e}")
+                logger.warning(traceback.format_exc())
+                raise e
+        
         with open(local_path, 'rb') as f:
             ftp.storbinary(f'STOR {remote_filename}', f)
         logger.info(f"文件上传成功: {remote_filename}")
@@ -353,12 +389,14 @@ def connect_sftp(
         # 其他错误直接抛出
         raise
 
-def get_sftp_file_list(sftp: paramiko.SFTPClient, directory: str) -> List[str]:
+def get_sftp_file_list(sftp: paramiko.SFTPClient, directory: str, root_path: str = None, recursive_deep: int = 10) -> List[str]:
     """
     获取SFTP目录中的文件列表
     
     :param sftp: SFTP客户端对象
     :param directory: 目录路径
+    :param root_path: 根路径，用于相对路径转换
+    :param recursive_deep: 递归深度，默认10层
     :return: 文件列表
     """
     file_list = []
@@ -369,8 +407,16 @@ def get_sftp_file_list(sftp: paramiko.SFTPClient, directory: str) -> List[str]:
         for item in sftp.listdir_attr(directory):
             # 只添加文件（排除目录）
             if not item.st_mode & 0o40000:  # 0o40000 表示目录
-                file_list.append(item.filename)
-                logger.info(f"找到文件: {item.filename}")
+                file_list.append(os.path.join(directory, item.filename))
+                logger.info(f"找到文件: {os.path.join(directory, item.filename)}")
+            else:
+                if recursive_deep <= 0:
+                    logger.info(f"递归深度已到最大: {recursive_deep}，跳过目录 {os.path.join(directory, item.filename)}")
+                    continue
+                if root_path is None:
+                    root_path = directory
+                file_list.extend(get_sftp_file_list(sftp, os.path.join(directory, item.filename), root_path, recursive_deep - 1))
+            
         
         logger.info(f"在SFTP目录 {directory} 中找到 {len(file_list)} 个文件")
         return file_list
@@ -416,6 +462,7 @@ def sftp_download_file(sftp: paramiko.SFTPClient, filename: str, local_path: str
     try:
         remote_path = os.path.join(directory, filename).replace('\\', '/')
         logger.info(f"从SFTP下载文件: {remote_path} -> {local_path}")
+        os.makedirs(os.path.dirname(local_path), exist_ok=True)
         sftp.get(remote_path, local_path)
         logger.info(f"SFTP文件下载成功: {remote_path}")
         return True
@@ -446,6 +493,18 @@ def sftp_upload_file(sftp: paramiko.SFTPClient, local_path: str, remote_filename
     try:
         remote_path = os.path.join(directory, remote_filename).replace('\\', '/')
         logger.info(f"上传文件到SFTP: {local_path} -> {remote_path}")
+        try:
+            sftp.stat(os.path.dirname(remote_path))
+        except FileNotFoundError:
+            # 目录不存在，创建目录
+            logger.info(f"远程目录不存在，创建目录: {os.path.dirname(remote_path)}")
+            try:
+                sftp.mkdir(os.path.dirname(remote_path), mode=0o755)
+            except Exception as e1:
+                logger.error(f"创建远程目录失败: {os.path.dirname(remote_path)}")
+                logger.error(traceback.format_exc())
+                return e1
+        logger.info(f"创建远程目录: {os.path.dirname(remote_path)}")
         sftp.put(local_path, remote_path)
         logger.info(f"SFTP文件上传成功: {remote_path}")
         return True

@@ -462,6 +462,7 @@ class FTPTransfer:
             else:
                 file_list = get_file_list(source_conn, self.source_dir)
             
+            logger.info(f"源目录文件列表: {file_list}")
             if len(file_list):
                 # 应用文件过滤规则
                 if hasattr(self, 'file_filter') and self.file_filter:
@@ -527,15 +528,14 @@ class FTPTransfer:
             
             for filename in file_list:
                 logger.info(f"处理文件: {filename}")
+                upload_filename = filename.replace(self.source_dir, self.dest_dir)
                 
                 # 检查目标服务器是否已存在该文件
                 file_already_exists = False
                 if self.dest_use_sftp:
-                    file_already_exists = sftp_file_exists(dest_conn, self.dest_dir, filename)
+                    file_already_exists = sftp_file_exists(dest_conn, self.dest_dir, upload_filename)
                 else:
-                    file_already_exists = file_exists(dest_conn, self.dest_dir, filename)
-                
-                upload_filename = filename
+                    file_already_exists = file_exists(dest_conn, self.dest_dir, upload_filename)
                 
                 if file_already_exists:
                     strategy = self.file_exists_strategy.lower()
