@@ -1,6 +1,6 @@
 import unittest
 from unittest.mock import Mock, patch
-from ftp_transfer.core import FTPTransfer
+from ftp_transfer.core_backup import FTPTransfer
 
 class TestFTPTransfer(unittest.TestCase):
     """FTP传输工具的单元测试"""

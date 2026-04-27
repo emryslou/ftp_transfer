@@ -7,5 +7,5 @@ __version__ = "1.0.0"
 __author__ = "Emrys.Liu"
 __email__ = "emrys.liu@foxmail.com"
 
-from .core import FTPTransfer
+from .core_backup import FTPTransfer
 from .config import load_config
