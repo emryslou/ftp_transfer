@@ -140,6 +140,13 @@ def find_from_package(file_name: str) -> str:
     
     raise FileNotFoundError(f"无法找到 {file_name}")
 
+
+def os_system_check() -> bool:
+    """检查当前系统是否为Windows系统"""
+    is_win = os.name == 'nt'
+    print(f"当前系统为Windows: {is_win}")
+    return is_win
+
 def read_example_file(file_name: str) -> str:
     """读取示例文件内容，提供完整的错误处理"""
     try:

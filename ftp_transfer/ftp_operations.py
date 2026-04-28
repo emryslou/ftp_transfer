@@ -8,6 +8,7 @@ from ftp_transfer.logger import logger
 import paramiko  # 新增：导入paramiko库以支持SFTP
 import datetime  # 新增：导入datetime库以支持时间处理
 from zoneinfo import ZoneInfo
+from ftp_transfer.utils import os_system_check
 
 zone_info = ZoneInfo("Asia/Shanghai")
 
@@ -87,6 +88,8 @@ def get_file_list(ftp: ftplib.FTP, directory: str, root_path: str = None, recurs
     """
     file_list = []
     try:
+        if os_system_check():
+            directory = directory.replace('\\', '/')
         ftp.cwd(directory)
         logger.info(f"获取目录文件列表: {directory}")
         
@@ -135,6 +138,8 @@ def is_directory(ftp: ftplib.FTP, filename: str) -> bool:
     """
     try:
         current_dir = ftp.pwd()
+        if os_system_check():
+            filename = filename.replace('\\', '/')
         ftp.cwd(filename)
         ftp.cwd(current_dir)
         logger.info(f"检查目录: {filename} 是目录")
@@ -192,6 +197,8 @@ def download_file(ftp: ftplib.FTP, filename: str, local_path: str) -> bool:
         logger.info(f"下载文件: {filename} -> {local_path}")
         os.makedirs(os.path.dirname(local_path), exist_ok=True)
         with open(local_path, 'wb') as f:
+            if os_system_check():
+                filename = filename.replace('\\', '/')
             ftp.retrbinary(f'RETR {filename}', f.write)
         logger.info(f"文件下载成功: {filename}")
         return True
@@ -221,6 +228,8 @@ def upload_file(ftp: ftplib.FTP, local_path: str, remote_filename: str) -> bool:
     try:
         logger.info(f"上传文件: {local_path} -> {remote_filename}")
         os.makedirs(os.path.dirname(local_path), exist_ok=True)
+        if os_system_check():
+            remote_filename = remote_filename.replace('\\', '/')
         try:
             ftp.cwd(os.path.dirname(remote_filename))
         except ftplib.all_errors as e:
@@ -257,6 +266,9 @@ def move_remote_file(ftp: ftplib.FTP, source_filename: str, dest_filename: str) 
     """
     try:
         logger.info(f"移动文件: {source_filename} -> {dest_filename}")
+        if os_system_check():
+            source_filename = source_filename.replace('\\', '/')
+            dest_filename = dest_filename.replace('\\', '/')
         ftp.rename(source_filename, dest_filename)
         logger.info(f"文件移动成功: {source_filename} -> {dest_filename}")
         return True
@@ -401,6 +413,8 @@ def get_sftp_file_list(sftp: paramiko.SFTPClient, directory: str, root_path: str
     """
     file_list = []
     try:
+        if os_system_check():
+            directory = directory.replace('\\', '/')
         logger.info(f"获取SFTP目录文件列表: {directory}")
         
         # 列出目录内容
@@ -460,7 +474,9 @@ def sftp_download_file(sftp: paramiko.SFTPClient, filename: str, local_path: str
     :return: 下载是否成功
     """
     try:
-        remote_path = os.path.join(directory, filename).replace('\\', '/')
+        remote_path = os.path.join(directory, filename)
+        if os_system_check():
+            remote_path = remote_path.replace('\\', '/')
         logger.info(f"从SFTP下载文件: {remote_path} -> {local_path}")
         os.makedirs(os.path.dirname(local_path), exist_ok=True)
         sftp.get(remote_path, local_path)
@@ -491,7 +507,9 @@ def sftp_upload_file(sftp: paramiko.SFTPClient, local_path: str, remote_filename
     :return: 上传是否成功
     """
     try:
-        remote_path = os.path.join(directory, remote_filename).replace('\\', '/')
+        remote_path = os.path.join(directory, remote_filename)
+        if os_system_check():
+            remote_path = remote_path.replace('\\', '/')
         logger.info(f"上传文件到SFTP: {local_path} -> {remote_path}")
         try:
             sftp.stat(os.path.dirname(remote_path))
@@ -526,8 +544,12 @@ def sftp_move_remote_file(sftp: paramiko.SFTPClient, source_filename: str, dest_
     :return: 移动是否成功
     """
     try:
-        source_path = os.path.join(source_dir, source_filename).replace('\\', '/')
-        dest_path = os.path.join(dest_dir, dest_filename).replace('\\', '/')
+        source_path = os.path.join(source_dir, source_filename)
+        dest_path = os.path.join(dest_dir, dest_filename)
+        if os_system_check():
+            source_path = source_path.replace('\\', '/')
+            dest_path = dest_path.replace('\\', '/')
+        
         logger.info(f"移动SFTP文件: {source_path} -> {dest_path}")
         sftp.rename(source_path, dest_path)
         logger.info(f"SFTP文件移动成功: {source_path} -> {dest_path}")
