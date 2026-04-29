@@ -7,8 +7,9 @@ import ftplib  # 新增：导入ftplib模块
 import re  # 新增：导入re库以支持正则表达式匹配
 from typing import List, Tuple, Dict, Optional, Any
 from ftp_transfer.logger import logger
+from pathlib import Path
 
-from ftp_transfer.utils import parse_time_value_str
+from ftp_transfer.utils import os_system_check, parse_time_value_str
 
 from .config import load_config
 from .config_utils import generate_trace_id, generate_archive_dir
@@ -458,9 +459,9 @@ class FTPTransfer:
             
             # 获取源目录文件列表
             if self.source_use_sftp:
-                file_list = get_sftp_file_list(source_conn, self.source_dir)
+                file_list = get_sftp_file_list(source_conn, self.source_dir, recursive_deep=10)
             else:
-                file_list = get_file_list(source_conn, self.source_dir)
+                file_list = get_file_list(source_conn, self.source_dir, recursive_deep=10)
             
             logger.info(f"源目录文件列表: {file_list}")
             if len(file_list):
@@ -600,14 +601,21 @@ class FTPTransfer:
                 
                 # 移动源文件到备份目录（如果配置了备份目录且启用了备份功能）
                 if self.source_enable_backup and self.source_backup_dir:
-                    file_name_split = upload_filename.split('.')
-                    backup_filename = f"{file_name_split[0]}_{datetime.now().strftime('%Y%m%d%H%M%S')}.{file_name_split[1]}"
+                    file_name_suffix = Path(upload_filename).suffix
+                    file_name_split = upload_filename.split(file_name_suffix)
+                    backup_filename = f"{file_name_split[0]}_{datetime.now().strftime('%Y%m%d%H%M%S')}{file_name_suffix}"
+                    backup_filename = backup_filename.replace(self.dest_dir, self.source_backup_dir)
                     logger.info(f"将文件 {filename} 移动到源服务器备份目录 {self.source_backup_dir}, 备份文件名 {backup_filename}")
                     move_success = False
                     if self.source_use_sftp:
+                        logger.info(f"使用SFTP移动文件 {filename}, 备份文件名 {backup_filename} 到备份目录 {self.source_backup_dir}, 源目录 {self.source_dir}")
                         move_success = sftp_move_remote_file(source_conn, filename, backup_filename, self.source_dir, self.source_backup_dir)
                     else:
-                        move_success = move_remote_file(source_conn, filename, self.source_backup_dir + '/' + backup_filename)
+                        backup_file_path = os.path.join(self.source_backup_dir, backup_filename)
+                        if os_system_check():
+                            backup_file_path = backup_file_path.replace('\\', '/')
+                        logger.info(f"使用FTP移动文件 {filename}, 到备份目录 {backup_file_path}")
+                        move_success = move_remote_file(source_conn, filename, backup_file_path)
                     
                     if move_success:
                         # 如果文件被重命名，记录实际上传的文件名

@@ -64,7 +64,7 @@ def connect_ftp(
             ftp.connect(host, port, timeout=30)
             logger.info(f"登录到FTP服务器: {user}")
             ftp.login(user, password)
-            logger.info(f"成功连接到FTP服务器: {host}")
+            logger.info(f"成功连接到FTP服务器: {host}") 
         
         # 设置被动模式
         ftp.set_pasv(use_passive)
@@ -269,6 +269,22 @@ def move_remote_file(ftp: ftplib.FTP, source_filename: str, dest_filename: str) 
         if os_system_check():
             source_filename = source_filename.replace('\\', '/')
             dest_filename = dest_filename.replace('\\', '/')
+
+        old_path = ftp.pwd()
+        try:
+            ftp.cwd(os.path.dirname(dest_filename))
+            ftp.cwd(old_path)     
+        except ftplib.all_errors:
+            logger.warning(f"切换到目录 {os.path.dirname(source_filename)} 失败: {e}")
+            logger.warning(traceback.format_exc())
+            try:
+                ftp.mkd(os.path.dirname(dest_filename))
+                logger.info(f"目录 {os.path.dirname(dest_filename)} 创建成功")
+            except ftplib.error_perm as e2:
+                logger.warning(f"尝试创建目录 {os.path.dirname(dest_filename)} 失败: {e2}")
+                logger.warning(traceback.format_exc())
+                raise e2
+        
         ftp.rename(source_filename, dest_filename)
         logger.info(f"文件移动成功: {source_filename} -> {dest_filename}")
         return True
