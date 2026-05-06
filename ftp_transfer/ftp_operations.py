@@ -274,7 +274,7 @@ def move_remote_file(ftp: ftplib.FTP, source_filename: str, dest_filename: str) 
         try:
             ftp.cwd(os.path.dirname(dest_filename))
             ftp.cwd(old_path)     
-        except ftplib.all_errors:
+        except ftplib.all_errors as e:
             logger.warning(f"切换到目录 {os.path.dirname(source_filename)} 失败: {e}")
             logger.warning(traceback.format_exc())
             try:
