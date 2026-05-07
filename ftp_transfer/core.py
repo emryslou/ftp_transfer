@@ -5,6 +5,7 @@ import os
 from datetime import datetime, timedelta
 import ftplib  # 新增：导入ftplib模块
 import re  # 新增：导入re库以支持正则表达式匹配
+from turtle import up
 from typing import List, Tuple, Dict, Optional, Any
 from ftp_transfer.logger import logger
 from pathlib import Path
@@ -95,11 +96,16 @@ class FTPTransfer:
         
         
         destination_config = self.config.get('destination', {})
+        
         self.dest_host = destination_config.get('host', '')
         self.dest_port = destination_config.get('port', 21)  # 获取端口，默认21
         self.dest_user = destination_config.get('user', '')
         self.dest_pass = destination_config.get('password', '')
+        
         self.dest_dir = destination_config.get('directory', '')
+        self.dest_backup_dir = destination_config.get('backup_directory', '')
+        self.dest_enable_backup = destination_config.get('enable_backup', False)  # 新增：备份功能开关，默认关闭
+
         self.dest_encoding = destination_config.get('encoding', 'utf-8')
         # FTPS相关配置
         self.dest_use_ftps = destination_config.get('use_ftps', False)
@@ -590,9 +596,21 @@ class FTPTransfer:
                 upload_success = False
                 if self.dest_use_sftp:
                     upload_success = sftp_upload_file(dest_conn, local_temp_path, upload_filename, self.dest_dir)
+                    if upload_success and self.dest_enable_backup:
+                        # 备份文件到目标服务器
+                        backup_filename = f"{upload_filename}"
+                        backup_filename = backup_filename.replace(self.dest_dir, self.dest_backup_dir)
+                        logger.info(f"备份文件 {backup_filename} 到备份目录 {self.dest_backup_dir}")
+                        upload_success = sftp_upload_file(dest_conn, local_temp_path, backup_filename, self.dest_backup_dir)
                 else:
                     dest_conn.cwd(self.dest_dir)  # 确保在目标目录
                     upload_success = upload_file(dest_conn, local_temp_path, upload_filename)
+                    if upload_success and self.dest_enable_backup:
+                        # 备份文件到目标服务器
+                        backup_filename = f"{upload_filename}"
+                        backup_filename = backup_filename.replace(self.dest_dir, self.dest_backup_dir)
+                        logger.info(f"备份文件 {backup_filename} 到备份目录 {self.dest_backup_dir}")
+                        upload_success = upload_file(dest_conn, local_temp_path, backup_filename)
                 
                 if not upload_success:
                     os.remove(local_temp_path)  # 清理临时文件
